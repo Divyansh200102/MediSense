@@ -1,0 +1,46 @@
+{
+  "rows": 5000,
+  "features": 32,
+  "train_rows": 4000,
+  "test_rows": 1000,
+  "yes_no": {
+    "best_params": {
+      "min_samples_leaf": 50,
+      "max_iter": 200,
+      "max_depth": 3,
+      "learning_rate": 0.05,
+      "l2_regularization": 10
+    },
+    "cv_accuracy": 0.7475,
+    "test_accuracy": 0.765,
+    "majority_baseline": 0.583,
+    "balanced_accuracy": 0.7565,
+    "recall": 0.705,
+    "precision": 0.7241,
+    "auc": 0.8501,
+    "age_only_test_accuracy": 0.764
+  },
+  "type": {
+    "best_params": {
+      "min_samples_leaf": 10,
+      "max_iter": 100,
+      "max_depth": 4,
+      "learning_rate": 0.02,
+      "l2_regularization": 1
+    },
+    "cv_accuracy": 0.6272,
+    "test_accuracy": 0.639,
+    "majority_baseline": 0.583,
+    "balanced_accuracy": 0.1966,
+    "macro_f1": 0.1943
+  },
+  "stage_synthetic": {
+    "label_distribution": {
+      "Stage I": 4751,
+      "Stage II": 248,
+      "Stage III": 1
+    },
+    "test_accuracy": 0.949,
+    "majority_baseline": 0.949
+  }
+}

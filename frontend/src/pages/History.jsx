@@ -10,6 +10,7 @@ const moduleLabels = {
   DIET_GENERATOR: 'Diet Plan',
   DRUG_INTERACTION: 'Drug Checker',
   OTC_FIRST_AID: 'OTC & First Aid',
+  CANCER_RISK: 'Cancer Risk',
 };
 
 const moduleColors = {
@@ -18,6 +19,7 @@ const moduleColors = {
   DIET_GENERATOR: 'bg-orange-100/80 text-orange-700 border-orange-200/40',
   DRUG_INTERACTION: 'bg-rose-100/80 text-rose-700 border-rose-200/40',
   OTC_FIRST_AID: 'bg-purple-100/80 text-purple-700 border-purple-200/40',
+  CANCER_RISK: 'bg-pink-100/80 text-pink-700 border-pink-200/40',
 };
 
 export default function History() {
@@ -166,6 +168,8 @@ function RenderAIResponse({ module, data }) {
       return <DrugInteractionResponse data={data} />;
     case 'OTC_FIRST_AID':
       return <OTCFirstAidResponse data={data} />;
+    case 'CANCER_RISK':
+      return <CancerRiskResponse data={data} />;
     default:
       // Fallback: render key-value pairs nicely
       return <GenericResponse data={data} />;
@@ -312,6 +316,21 @@ function OTCFirstAidResponse({ data }) {
           <div className="flex items-center gap-1.5 mb-1"><HeartPulse className="w-3.5 h-3.5 text-red-600" /><span className="text-xs font-bold text-red-700 uppercase">Cancer Patient Note</span></div>
           <p className="text-xs text-red-700 leading-relaxed">{data.cancer_patient_note}</p>
         </div>
+      )}
+    </>
+  );
+}
+
+function CancerRiskResponse({ data }) {
+  if (data.risk_score === undefined) return <GenericResponse data={data} />;
+  return (
+    <>
+      <div className="inline-flex items-center gap-2 text-sm font-bold px-3 py-1.5 rounded-lg border bg-pink-50 text-pink-700 border-pink-200/60">
+        Estimated chance: {data.risk_score}% ({data.risk_band})
+      </div>
+      {data.baseline_rate !== undefined && <p className="text-xs text-gray-500">Average among US adults in the survey data: {data.baseline_rate}%</p>}
+      {data.guidance?.length > 0 && (
+        <ul className="space-y-1">{data.guidance.map((g, i) => <li key={i} className="text-sm text-gray-600">• {g}</li>)}</ul>
       )}
     </>
   );

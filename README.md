@@ -1,6 +1,6 @@
 # MediSense — AI Healthcare Assistant
 
-A full-stack AI-powered healthcare assistant with a focus on oncology and cancer risk detection. Built with **FastAPI** + **React** + **PostgreSQL** + **Google Gemini AI** + **scikit-learn ML**.
+A full-stack AI-powered healthcare assistant with a focus on oncology, with a cancer-risk estimate trained on real CDC NHANES data. Built with **FastAPI** + **React** + **PostgreSQL** + **Google Gemini AI** + **scikit-learn ML**.
 
 🔗 **Live Demo:** [https://divyansh-omega.vercel.app](https://divyansh-omega.vercel.app)
 
@@ -16,37 +16,37 @@ A full-stack AI-powered healthcare assistant with a focus on oncology and cancer
 - **OTC & First Aid** — Recommends OTC meds and home remedies with cancer-patient safety warnings
 - **Consultation History** — Browse all past AI consultations
 
-### Cancer Detection & Prevention (Custom ML Model)
-- **Cancer Risk Assessment** — Predicts the most likely cancer type from 16 lifestyle and symptom inputs
-- **Stage Prediction** — Estimates cancer stage (I–IV) based on risk factors
-- **Clinical Insights** — Provides screening recommendations, prevention tips, and specialist referrals
-- **Trained on 1,736 real-world patient records** from 3 clinical datasets (see below)
+### Cancer Risk Estimate (Custom ML Model)
+- **Risk estimate** — Estimates how likely an adult with your answers is to report a history of cancer, from 8 inputs (age, sex, BMI, smoking, alcohol, physical activity, chronic disease, fatigue)
+- **Trained on 5,000 real adults** from the US CDC NHANES survey (see below). It does **not** detect cancer and does not use symptoms.
 
 > ⚠️ **Disclaimer:** All AI outputs include medical disclaimers. This tool is NOT a substitute for professional medical advice.
 
 ---
 
-## Cancer Detection — ML Model Details
+## Cancer Risk — ML Model Details
 
-### Real-World Data Sources
+### Data (all real, nothing generated)
+- **Source:** [CDC NHANES](https://wwwn.cdc.gov/nchs/nhanes/) 2009-2018 public-use files (five 2-year cycles), adults aged 20+ (28,835 people). Downloaded by `backend/ml/build_nhanes.py`.
+- **Label:** self-reported "ever told you had cancer" with a supported cancer type (breast, cervical, colorectal, lung, prostate, skin, stomach, liver) = 1; reported no cancer = 0.
+- **Sample:** all 2,085 mappable cancer cases + 2,915 randomly sampled no-cancer adults = **5,000 rows** (42% cancer; about 7.4% of NHANES adults are cases). Scores shown in the app are rescaled to the population rate (logit prior-shift).
+- **Missing values** stay missing (not imputed with random numbers).
 
-| Dataset | Samples | Source |
-|---------|---------|--------|
-| Lung Cancer Survey | 309 | [Kaggle](https://www.kaggle.com/datasets/mysarahmadbhat/lung-cancer) / [GitHub](https://github.com/ShinjiniShome/lung_cancer_survey_dataviz) |
-| Breast Cancer Wisconsin | 569 | [UCI ML Repository](https://archive.ics.uci.edu/ml/datasets/Breast+Cancer+Wisconsin+(Diagnostic)) / sklearn |
-| Cervical Cancer Risk Factors | 858 | [UCI ML Repository](https://archive.ics.uci.edu/dataset/383/cervical+cancer+risk+factors) |
-| **Total** | **1,736** | |
+### Algorithm
+- `HistGradientBoostingClassifier` (scikit-learn), binary. Hyper-parameters tuned with 5-fold cross-validation on the training rows only.
 
-### Algorithms
-- **Gradient Boosting Classifier** (scikit-learn) → Cancer type prediction (Lung, Breast, Cervical, Low Risk)
-- **Random Forest Classifier** (scikit-learn) → Stage prediction (Stage I–IV)
+### Results (20% held-out test set = 1,000 people; `backend/ml/data/risk_model_metrics.json`)
+| Model | Test accuracy | AUC | Majority baseline |
+|---|---|---|---|
+| Served model, 8 fields | **75.6%** (5-fold CV 73.0%) | 0.826 | 58.3% |
+| Study model, 32 real NHANES fields (`train_nhanes.py`) | 76.5% (CV 74.8%) | 0.850 | 58.3% |
 
-### Accuracy (on 20% held-out test set)
-- **Cancer type: 87%** (Lung Cancer: 97% F1, Breast Cancer: 73% F1)
-- **Stage: 86%** (Stage I: 94% F1, Stage III: 71% F1)
+Across 20 random 80/20 splits (settings fixed) accuracy averaged 73.2% (range 70.8-74.7%), so quote about 73%.
 
-### Input Features (16)
-`age`, `gender`, `bmi`, `smoking`, `alcohol`, `physical_activity`, `family_history`, `chronic_disease`, `fatigue`, `weight_loss`, `persistent_pain`, `lump_detected`, `blood_in_stool_urine`, `chronic_cough`, `skin_changes`, `difficulty_swallowing`
+**Honest limits:** age alone gets about 76% accuracy, so the model is mostly an age model. Labels are self-reported history from survivors, so lifestyle values may reflect life after diagnosis. NHANES has no symptoms and no cancer stage, so **cancer type (about 54% among cancer cases) and stage cannot be learned from it and were removed from the app**.
+
+### Input Features (8)
+`age`, `gender`, `bmi`, `smoking`, `alcohol`, `physical_activity`, `chronic_disease`, `fatigue`
 
 ---
 
@@ -54,11 +54,11 @@ A full-stack AI-powered healthcare assistant with a focus on oncology and cancer
 
 | Layer      | Technology                                      |
 |------------|------------------------------------------------|
-| Frontend   | React 18, Vite, Tailwind CSS, React Router, Axios, Recharts, Lucide Icons |
+| Frontend   | React 18, Vite, Tailwind CSS, React Router, Axios, Lucide Icons |
 | Backend    | Python 3.10+, FastAPI, Pydantic, SQLAlchemy, Uvicorn |
 | ML Model   | scikit-learn (GradientBoosting + RandomForest), pandas, numpy, pickle |
 | Database   | PostgreSQL (Neon serverless)                    |
-| AI         | Google Gemini API (gemini-1.5-flash)            |
+| AI         | Google Gemini API (gemini-2.5-flash)            |
 | Deployment | Vercel (frontend + serverless Python backend)   |
 
 ---
@@ -106,13 +106,16 @@ npm run dev
 
 App: [http://localhost:5173](http://localhost:5173)
 
-### 4. Train Cancer Model (optional — pre-trained model is included via Vercel)
+### 4. Train Cancer Risk Model (dependencies are in `backend/requirements.txt`)
 
 ```bash
 cd backend
 source venv/bin/activate
-python ml/train_real_data.py
+python ml/build_nhanes.py       # downloads CDC NHANES, writes ml/data/nhanes_cancer.csv
+python ml/train_risk_model.py   # writes ml/nhanes_risk_model.pkl (also copy it to api/ for Vercel)
+python ml/train_nhanes.py       # optional: 32-field study incl. type and (synthetic) stage tasks
 ```
+
 
 ---
 
@@ -130,7 +133,7 @@ python ml/train_real_data.py
 | POST   | `/api/v1/diet-generator`   | Yes  | AI diet plan generation            |
 | POST   | `/api/v1/drug-interaction` | Yes  | AI drug interaction check          |
 | POST   | `/api/v1/otc-first-aid`    | Yes  | AI OTC recommendations             |
-| POST   | `/api/v1/cancer-risk`      | Yes  | ML cancer risk assessment          |
+| POST   | `/api/v1/cancer-risk`      | Yes  | ML cancer risk estimate (8 inputs) |
 | GET    | `/api/v1/history/`         | Yes  | Get consultation history           |
 
 ---
@@ -159,8 +162,10 @@ medisense/
 │   │       ├── cancer_risk.py
 │   │       └── health_logs.py
 │   ├── ml/
-│   │   ├── train_real_data.py   # Model training script
-│   │   └── data/                # Real-world CSV datasets
+│   │   ├── build_nhanes.py      # Download CDC NHANES -> CSV
+│   │   ├── train_risk_model.py  # Trains the served 8-field model
+│   │   ├── train_nhanes.py      # 32-field study (yes/no, type, stage)
+│   │   └── data/                # NHANES CSV + metrics JSON
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
@@ -180,7 +185,7 @@ medisense/
 │   │       ├── DietPlan.jsx
 │   │       ├── DrugChecker.jsx
 │   │       ├── OTCFirstAid.jsx
-│   │       ├── CancerDetection.jsx
+│   │       ├── CancerRisk.jsx
 │   │       └── History.jsx
 │   └── package.json
 ├── vercel.json

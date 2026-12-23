@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from fastapi import FastAPI, APIRouter, Depends, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 
 from sqlalchemy import create_engine, Column, Integer, String, Text, JSON, DateTime, ForeignKey
@@ -144,22 +144,14 @@ class OTCFirstAidInput(BaseModel):
     symptoms: str
 
 class CancerRiskInput(BaseModel):
-    age: int
-    gender: int
-    bmi: float
-    smoking: int
-    alcohol: int
-    physical_activity: int
-    family_history: int
-    chronic_disease: int
-    fatigue: int
-    weight_loss: int
-    persistent_pain: int
-    lump_detected: int
-    blood_in_stool_urine: int
-    chronic_cough: int
-    skin_changes: int
-    difficulty_swallowing: int
+    age: int = Field(ge=20, le=100)
+    gender: int = Field(ge=0, le=1)  # 0=Female, 1=Male
+    bmi: Optional[float] = Field(default=None, ge=12, le=70)
+    smoking: int = Field(ge=0, le=2)  # 0=Never, 1=Former, 2=Current
+    alcohol: int = Field(ge=0, le=2)  # 0=None, 1=Moderate, 2=Heavy
+    physical_activity: int = Field(ge=0, le=2)  # 0=Low, 1=Moderate, 2=High
+    chronic_disease: int = Field(ge=0, le=1)  # 0=No, 1=Yes (heart disease, stroke, diabetes)
+    fatigue: Optional[int] = Field(default=None, ge=0, le=1)  # 1 = tired / low energy more than half the days
 
 class HealthLogOut(BaseModel):
     id: int
@@ -433,128 +425,71 @@ def otc_first_aid(payload: OTCFirstAidInput, current_user: User = Depends(get_cu
 
 # ─── Cancer Risk Model & Route ────────────────────────────────────────────
 
-_cancer_model_bundle = None
+_risk_bundle = None
 
-def _get_cancer_model():
-    global _cancer_model_bundle
-    if _cancer_model_bundle is None:
-        model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cancer_model.pkl")
+def _get_risk_model():
+    global _risk_bundle
+    if _risk_bundle is None:
+        model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nhanes_risk_model.pkl")
         with open(model_path, "rb") as f:
-            _cancer_model_bundle = pickle.load(f)
-    return _cancer_model_bundle
+            _risk_bundle = pickle.load(f)
+    return _risk_bundle
 
-CLINICAL_INSIGHTS = {
-    "Lung Cancer": {
-        "description": "Lung cancer is strongly associated with smoking, chronic cough, and occupational exposure to carcinogens.",
-        "screening": ["Low-dose CT scan (LDCT) annually for high-risk individuals", "Chest X-ray", "Sputum cytology"],
-        "prevention": ["Quit smoking immediately", "Avoid secondhand smoke", "Test home for radon", "Limit occupational carcinogen exposure"],
-        "specialist": "Pulmonologist / Medical Oncologist",
-    },
-    "Breast Cancer": {
-        "description": "Breast cancer risk increases with age, family history, and hormonal factors. Early detection significantly improves outcomes.",
-        "screening": ["Mammogram every 1-2 years (age 40+)", "Clinical breast exam", "Breast MRI for high-risk patients", "Self-examination monthly"],
-        "prevention": ["Maintain healthy weight", "Regular physical activity", "Limit alcohol consumption", "Discuss hormone therapy risks with doctor"],
-        "specialist": "Breast Surgeon / Medical Oncologist",
-    },
-    "Colorectal Cancer": {
-        "description": "Colorectal cancer is linked to diet, sedentary lifestyle, and family history. Blood in stool is a key warning sign.",
-        "screening": ["Colonoscopy every 10 years (age 45+)", "Fecal occult blood test (FOBT) annually", "Stool DNA test"],
-        "prevention": ["High-fiber diet with fruits and vegetables", "Limit red and processed meat", "Regular exercise", "Maintain healthy weight"],
-        "specialist": "Gastroenterologist / Colorectal Surgeon",
-    },
-    "Skin Cancer": {
-        "description": "Skin cancer is primarily caused by UV radiation exposure. Unusual skin changes are key warning signs.",
-        "screening": ["Annual skin exam by dermatologist", "Monthly self-skin checks", "Dermoscopy for suspicious lesions"],
-        "prevention": ["Use broad-spectrum SPF 30+ sunscreen daily", "Avoid tanning beds", "Wear protective clothing", "Seek shade during peak UV hours"],
-        "specialist": "Dermatologist / Surgical Oncologist",
-    },
-    "Stomach Cancer": {
-        "description": "Stomach cancer is associated with H. pylori infection, smoking, alcohol use, and dietary factors.",
-        "screening": ["Upper endoscopy (EGD)", "H. pylori testing", "Barium swallow study"],
-        "prevention": ["Treat H. pylori infection", "Eat more fruits and vegetables", "Reduce salt and smoked foods", "Quit smoking"],
-        "specialist": "Gastroenterologist / Medical Oncologist",
-    },
-    "Prostate Cancer": {
-        "description": "Prostate cancer is the most common cancer in men. Risk increases with age and family history.",
-        "screening": ["PSA blood test (discuss with doctor at age 50)", "Digital rectal exam (DRE)", "Prostate MRI if PSA elevated"],
-        "prevention": ["Healthy diet rich in tomatoes, cruciferous vegetables", "Regular exercise", "Maintain healthy weight"],
-        "specialist": "Urologist / Radiation Oncologist",
-    },
-    "Cervical Cancer": {
-        "description": "Cervical cancer is strongly linked to HPV infection. Regular screening can detect precancerous changes early.",
-        "screening": ["Pap smear every 3 years (age 21-65)", "HPV test every 5 years (age 30+)", "Combined Pap + HPV co-testing"],
-        "prevention": ["HPV vaccination (ideally before age 26)", "Safe sexual practices", "Don't smoke", "Regular screening"],
-        "specialist": "Gynecologic Oncologist",
-    },
-    "Liver Cancer": {
-        "description": "Liver cancer is associated with chronic liver disease, hepatitis B/C, heavy alcohol use, and obesity.",
-        "screening": ["Ultrasound every 6 months for high-risk patients", "Alpha-fetoprotein (AFP) blood test", "CT or MRI scan"],
-        "prevention": ["Limit alcohol consumption", "Get hepatitis B vaccination", "Treat hepatitis C", "Maintain healthy weight"],
-        "specialist": "Hepatologist / Medical Oncologist",
-    },
-    "Low Risk": {
-        "description": "Based on your inputs, your overall cancer risk appears low. Continue healthy habits and regular screenings.",
-        "screening": ["Age-appropriate routine cancer screenings", "Annual physical exam", "Discuss family history with your doctor"],
-        "prevention": ["Maintain a healthy diet and weight", "Exercise regularly", "Avoid tobacco and limit alcohol", "Stay up to date on vaccinations"],
-        "specialist": "Primary Care Physician",
-    },
-}
+GUIDANCE = [
+    "Age is the strongest factor in this estimate; screening needs differ by age and sex, so ask your doctor which screenings apply to you.",
+    "Not smoking, limiting alcohol, staying active and keeping a healthy weight are linked to lower cancer risk.",
+    "This score cannot detect cancer. If you have new symptoms (a lump, unexplained weight loss, blood in stool or urine, a persistent cough), see a doctor.",
+]
+
+RISK_DISCLAIMER = (
+    "This is a statistical estimate from a model trained on 5,000 adults from the US CDC NHANES survey (2009-2018). "
+    "It estimates how likely an adult with your answers is to report a history of cancer, using survey data; "
+    "it does not diagnose cancer or predict your personal future risk. Consult a qualified physician."
+)
+
+def predict_risk(payload: CancerRiskInput) -> dict:
+    b = _get_risk_model()
+    x = np.array([[
+        payload.age, payload.gender,
+        np.nan if payload.bmi is None else payload.bmi,
+        payload.smoking, payload.alcohol, payload.physical_activity,
+        payload.chronic_disease,
+        np.nan if payload.fatigue is None else payload.fatigue,
+    ]], dtype=float)
+    p = float(np.clip(b["model"].predict_proba(x)[0, 1], 1e-6, 1 - 1e-6))
+    logit = lambda v: np.log(v / (1 - v))
+    pop = 1 / (1 + np.exp(-(logit(p) + logit(b["prevalence"]) - logit(b["sample_share"]))))
+    score = round(float(pop) * 100, 1)
+    band = "high" if score >= b["bands"]["high"] else "moderate" if score >= b["bands"]["moderate"] else "low"
+    m = b["metrics"]
+    return {
+        "risk_score": score,
+        "risk_band": band,
+        "baseline_rate": round(b["prevalence"] * 100, 1),
+        "model_info": {
+            "data": b["source"],
+            "training_rows": m["rows"],
+            "test_accuracy": round(m["test_accuracy"] * 100, 1),
+            "auc": m["auc"],
+            "majority_baseline": round(m["majority_baseline"] * 100, 1),
+            "bands": b["bands"],
+        },
+        "guidance": GUIDANCE,
+        "disclaimer": RISK_DISCLAIMER,
+    }
 
 cancer_router = APIRouter(prefix="/api/v1", tags=["Cancer Risk Assessment"])
 
 @cancer_router.post("/cancer-risk")
 def cancer_risk_assessment(payload: CancerRiskInput, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    bundle = _get_cancer_model()
-    cancer_clf = bundle["cancer_clf"]
-    stage_clf = bundle["stage_clf"]
-    le_cancer = bundle["le_cancer"]
-    le_stage = bundle["le_stage"]
-
-    X = np.array([[
-        payload.age, payload.gender, payload.bmi,
-        payload.smoking, payload.alcohol, payload.physical_activity,
-        payload.family_history, payload.chronic_disease,
-        payload.fatigue, payload.weight_loss, payload.persistent_pain,
-        payload.lump_detected, payload.blood_in_stool_urine,
-        payload.chronic_cough, payload.skin_changes, payload.difficulty_swallowing,
-    ]])
-
-    cancer_probs = cancer_clf.predict_proba(X)[0]
-    cancer_pred_idx = int(np.argmax(cancer_probs))
-    cancer_type = le_cancer.inverse_transform([cancer_pred_idx])[0]
-    cancer_confidence = round(float(cancer_probs[cancer_pred_idx]) * 100, 1)
-
-    top3_indices = np.argsort(cancer_probs)[::-1][:3]
-    top3 = [{"cancer_type": le_cancer.inverse_transform([int(i)])[0], "probability": round(float(cancer_probs[i]) * 100, 1)} for i in top3_indices]
-
-    stage_probs = stage_clf.predict_proba(X)[0]
-    stage_pred_idx = int(np.argmax(stage_probs))
-    predicted_stage = le_stage.inverse_transform([stage_pred_idx])[0]
-    stage_confidence = round(float(stage_probs[stage_pred_idx]) * 100, 1)
-    stage_breakdown = [{"stage": le_stage.inverse_transform([int(i)])[0], "probability": round(float(stage_probs[i]) * 100, 1)} for i in range(len(stage_probs))]
-
-    low_risk_idx = list(le_cancer.classes_).index("Low Risk")
-    risk_score = round((1.0 - float(cancer_probs[low_risk_idx])) * 100, 1)
-
-    insights = CLINICAL_INSIGHTS.get(cancer_type, CLINICAL_INSIGHTS["Low Risk"])
-
-    result = {
-        "predicted_cancer": cancer_type,
-        "cancer_confidence": cancer_confidence,
-        "risk_score": risk_score,
-        "top_3_cancers": top3,
-        "predicted_stage": predicted_stage,
-        "stage_confidence": stage_confidence,
-        "stage_breakdown": stage_breakdown,
-        "clinical_insights": insights,
-        "disclaimer": "\u26a0\ufe0f DISCLAIMER: This AI risk estimation model is trained on real-world clinical datasets (Breast Cancer Wisconsin, Lung Cancer Survey, UCI Cervical Cancer Risk Factors — 1,736 patient records total). It is NOT a medical diagnosis. Please consult a qualified oncologist or physician for proper evaluation, screening, and diagnosis.",
-    }
-
-    input_summary = f"age={payload.age}, gender={'M' if payload.gender else 'F'}, bmi={payload.bmi}"
-    log = HealthLog(user_id=current_user.id, module_used="CANCER_RISK", user_input=input_summary, ai_response=result)
-    db.add(log)
+    try:
+        result = predict_risk(payload)
+    except FileNotFoundError:
+        raise HTTPException(status_code=503, detail="Risk model unavailable")
+    summary = f"age={payload.age}, gender={'M' if payload.gender else 'F'}, bmi={payload.bmi}"
+    db.add(HealthLog(user_id=current_user.id, module_used="CANCER_RISK", user_input=summary,
+                     ai_response={**result, "inputs": payload.model_dump()}))
     db.commit()
-
     return result
 
 # ─── History Routes ──────────────────────────────────────────────────────────

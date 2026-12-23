@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional, List
 from datetime import datetime
 
@@ -72,22 +72,14 @@ class OTCFirstAidInput(BaseModel):
 
 # --- Cancer Risk Assessment ---
 class CancerRiskInput(BaseModel):
-    age: int
-    gender: int  # 0=Female, 1=Male
-    bmi: float
-    smoking: int  # 0=Never, 1=Former, 2=Current
-    alcohol: int  # 0=None, 1=Moderate, 2=Heavy
-    physical_activity: int  # 0=Low, 1=Moderate, 2=High
-    family_history: int  # 0=No, 1=Yes
-    chronic_disease: int  # 0=No, 1=Yes
-    fatigue: int  # 0=No, 1=Yes
-    weight_loss: int  # 0=No, 1=Yes
-    persistent_pain: int  # 0=No, 1=Yes
-    lump_detected: int  # 0=No, 1=Yes
-    blood_in_stool_urine: int  # 0=No, 1=Yes
-    chronic_cough: int  # 0=No, 1=Yes
-    skin_changes: int  # 0=No, 1=Yes
-    difficulty_swallowing: int  # 0=No, 1=Yes
+    age: int = Field(ge=20, le=100)
+    gender: int = Field(ge=0, le=1)  # 0=Female, 1=Male
+    bmi: Optional[float] = Field(default=None, ge=12, le=70)
+    smoking: int = Field(ge=0, le=2)  # 0=Never, 1=Former, 2=Current
+    alcohol: int = Field(ge=0, le=2)  # 0=None, 1=Moderate, 2=Heavy
+    physical_activity: int = Field(ge=0, le=2)  # 0=Low, 1=Moderate, 2=High
+    chronic_disease: int = Field(ge=0, le=1)  # 0=No, 1=Yes (heart disease, stroke, diabetes)
+    fatigue: Optional[int] = Field(default=None, ge=0, le=1)  # 1 = tired / low energy more than half the days
 
 
 # --- Health Log ---

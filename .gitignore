@@ -10,4 +10,3 @@ backend/.env
 *.pkl
 *.DS_Store
 frontend/dist/
-backend/ml/data/uci_lung.csv

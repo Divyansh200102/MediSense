@@ -10,6 +10,7 @@ import {
   FileText,
   Utensils,
   Pill,
+  Microscope,
   History,
   User,
   Edit3,
@@ -26,6 +27,7 @@ const modules = [
   { to: '/diet-plan', label: 'Diet Plan', desc: 'Personalized recovery meal plans', icon: Utensils, gradient: 'from-orange-500 to-amber-400', bg: 'bg-orange-50', text: 'text-orange-600' },
   { to: '/drug-checker', label: 'Drug Checker', desc: 'Check medication interactions', icon: Pill, gradient: 'from-rose-500 to-pink-400', bg: 'bg-rose-50', text: 'text-rose-600' },
   { to: '/otc-first-aid', label: 'OTC & First Aid', desc: 'OTC meds for minor symptoms', icon: HeartPulse, gradient: 'from-purple-500 to-violet-400', bg: 'bg-purple-50', text: 'text-purple-600' },
+  { to: '/cancer-risk', label: 'Cancer Risk', desc: 'Risk estimate from a CDC NHANES-trained model', icon: Microscope, gradient: 'from-pink-500 to-rose-400', bg: 'bg-pink-50', text: 'text-pink-600' },
   { to: '/history', label: 'History', desc: 'View past AI consultations', icon: History, gradient: 'from-gray-500 to-slate-400', bg: 'bg-gray-50', text: 'text-gray-600' },
 ];
 

@@ -1,5 +1,5 @@
 {
-  "name": "mediconnect-frontend",
+  "name": "medisense-frontend",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -13,8 +13,7 @@
     "lucide-react": "^0.294.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.21.0",
-    "recharts": "^2.10.3"
+    "react-router-dom": "^6.21.0"
   },
   "devDependencies": {
     "@types/react": "^18.2.43",

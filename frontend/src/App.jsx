@@ -10,7 +10,7 @@ import DietPlan from './pages/DietPlan';
 import DrugChecker from './pages/DrugChecker';
 import OTCFirstAid from './pages/OTCFirstAid';
 import History from './pages/History';
-import CancerDetection from './pages/CancerDetection';
+import CancerRisk from './pages/CancerRisk';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -48,7 +48,7 @@ export default function App() {
         <Route path="/diet-plan" element={<ProtectedRoute><Layout><DietPlan /></Layout></ProtectedRoute>} />
         <Route path="/drug-checker" element={<ProtectedRoute><Layout><DrugChecker /></Layout></ProtectedRoute>} />
         <Route path="/otc-first-aid" element={<ProtectedRoute><Layout><OTCFirstAid /></Layout></ProtectedRoute>} />
-        <Route path="/cancer-detection" element={<ProtectedRoute><Layout><CancerDetection /></Layout></ProtectedRoute>} />
+        <Route path="/cancer-risk" element={<ProtectedRoute><Layout><CancerRisk /></Layout></ProtectedRoute>} />
         <Route path="/history" element={<ProtectedRoute><Layout><History /></Layout></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

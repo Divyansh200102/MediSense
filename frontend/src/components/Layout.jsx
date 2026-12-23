@@ -25,7 +25,7 @@ const navItems = [
   { to: '/diet-plan', label: 'Diet Plan', icon: Utensils },
   { to: '/drug-checker', label: 'Drug Checker', icon: Pill },
   { to: '/otc-first-aid', label: 'OTC & First Aid', icon: HeartPulse },
-  { to: '/cancer-detection', label: 'Cancer Detection', icon: Microscope },
+  { to: '/cancer-risk', label: 'Cancer Risk', icon: Microscope },
   { to: '/history', label: 'History', icon: History },
 ];
 

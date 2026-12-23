@@ -1,0 +1,32 @@
+{
+  "rows": 5000,
+  "train_rows": 4000,
+  "test_rows": 1000,
+  "features": [
+    "age",
+    "gender",
+    "bmi",
+    "smoking",
+    "alcohol",
+    "physical_activity",
+    "chronic_disease",
+    "fatigue"
+  ],
+  "best_params": {
+    "min_samples_leaf": 50,
+    "max_iter": 400,
+    "max_depth": 2,
+    "learning_rate": 0.02,
+    "l2_regularization": 1
+  },
+  "cv_accuracy": 0.73,
+  "test_accuracy": 0.756,
+  "majority_baseline": 0.583,
+  "balanced_accuracy": 0.7464,
+  "recall": 0.6882,
+  "precision": 0.7157,
+  "auc": 0.8258,
+  "age_only_test_accuracy": 0.759,
+  "sample_cancer_share": 0.417,
+  "population_prevalence": 0.0742
+}
